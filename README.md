@@ -1,5 +1,10 @@
 # Emote Forge Upload Studio
 
+[![Platform: Browser workspace](https://img.shields.io/badge/Platform-Browser%20workspace-6D4292?style=for-the-badge&labelColor=24283B)](#user-workflow)
+[![Media: Stored in your browser](https://img.shields.io/badge/Media-Stored%20in%20your%20browser-176B70?style=for-the-badge&labelColor=24283B)](#privacy-and-trust-boundaries)
+[![Docs: Bridge compatibility](https://img.shields.io/badge/Docs-Bridge%20compatibility-49566D?style=for-the-badge&labelColor=24283B)](#access-requirement)
+[![License: MIT](https://img.shields.io/badge/License-MIT-49566D?style=for-the-badge&labelColor=24283B)](LICENSE)
+
 Emote Forge Upload Studio is a hosted, browser-based workspace for preparing and submitting large Emoji.gg libraries. It imports up to 500 PNG or GIF files at once, pairs them with CSV metadata, lets the user correct every record, and coordinates up to ten Emoji.gg upload tabs in parallel.
 
 The application does **not** receive or store imported media. Images, manifests, queue state, and recovery records live in IndexedDB in the user's browser. During an active run, each worker receives only its current batch directly from the Studio page and submits it through Emoji.gg's real form.
