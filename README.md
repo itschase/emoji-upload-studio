@@ -1,6 +1,7 @@
 # Emote Forge Upload Studio
 
-[![Platform: Browser workspace](https://img.shields.io/badge/Platform-Browser%20workspace-6D4292?style=for-the-badge&labelColor=24283B)](#user-workflow)
+[![Use: Stage + queue Emoji.gg uploads](https://img.shields.io/badge/Use-Stage%20%2B%20queue%20Emoji.gg%20uploads-176B70?style=for-the-badge&labelColor=24283B&logo=typescript&logoColor=white)](#user-workflow)
+[![Deploy: Cloudflare Workers](https://img.shields.io/badge/Deploy-Cloudflare%20Workers-9A4C17?style=for-the-badge&labelColor=24283B&logo=cloudflare&logoColor=white)](#cloudflare-deployment)
 [![Media: Stored in your browser](https://img.shields.io/badge/Media-Stored%20in%20your%20browser-176B70?style=for-the-badge&labelColor=24283B)](#privacy-and-trust-boundaries)
 [![Docs: Bridge compatibility](https://img.shields.io/badge/Docs-Bridge%20compatibility-49566D?style=for-the-badge&labelColor=24283B)](#access-requirement)
 [![License: MIT](https://img.shields.io/badge/License-MIT-49566D?style=for-the-badge&labelColor=24283B)](LICENSE)
