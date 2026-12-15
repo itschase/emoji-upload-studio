@@ -31,6 +31,18 @@ Until verification succeeds, the application exposes only the access screen. Imp
 
 No Node installation, terminal, local server, or desktop companion is required for normal users.
 
+### Before starting a full queue
+
+| Verify | Why it matters |
+| :--- | :--- |
+| Studio recognizes the matching [browser bridge](https://github.com/itschase/emoji-upload-studio-userscript) | Discord sign-in unlocks Studio; it does not install the userscript or sign you in to Emoji.gg. |
+| The intended Emoji.gg account is signed in in the same browser profile | That browser session performs the submissions. |
+| Preview and CSV fields match on a small batch | Metadata matches exact file names at import. Verify names, tags, license and category before scaling up. |
+| Queue outcomes show what you expect | **Submitted** means a confirmed result; **uncertain** means Studio could not verify the outcome. Check Emoji.gg before requeueing an uncertain item. |
+
+> [!TIP]
+> Keep one Studio tab open for the run. If a tab or browser closes mid-batch, review the uncertain entries before retrying. Your browser's site storage holds the library and queue; clearing it can remove local records.
+
 ## Main features
 
 - **Browser-local library:** media and queue data use IndexedDB on the current device and browser profile.
