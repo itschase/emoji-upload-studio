@@ -22,7 +22,7 @@ Until verification succeeds, the application exposes only the access screen. Imp
 
 ## User workflow
 
-1. Install Tampermonkey and the Studio userscript from the hosted Studio.
+1. Install Tampermonkey and the latest Studio userscript from the hosted Studio. Close upload tabs left open by an older bridge before starting a new run.
 2. Open the Studio and authorize Discord membership in Emote Forge.
 3. Import image files and, optionally, an `upload_manifest.csv`.
 4. Review names, tags, categories, licenses, descriptions, and previews.

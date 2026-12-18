@@ -47,7 +47,7 @@
     new MutationObserver(report).observe(document.body,{childList:true,subtree:true,characterData:true});report();return;
   }
   if(!onEmojiForm()){
-    if(location.pathname.replace(//$/,'')==='/submit'){
+    if(location.pathname.replace(/\/$/,'')==='/submit'){
       const session=initialParams.get('browser_studio_session'),worker=initialParams.get('browser_studio_worker'),origin=authorizedStudioOrigin(probeOrigin);
       const local=initialParams.get('upload_studio_worker');
       if((validId(session)&&validId(worker)&&origin)||validId(local))location.replace(emojiSubmitPath+location.search);
@@ -98,6 +98,14 @@
     const context=canvas.getContext('2d',{willReadFrequently:true});context.clearRect(0,0,64,64);context.drawImage(bitmap,0,0,64,64);bitmap.close?.();
     const bytes=context.getImageData(0,0,64,64).data;return digest(new Blob([bytes.buffer]));
   }
+  function readSubmissionOutcome(row,assetId) {
+    const marker=row.querySelector('.eg-upload-result-status');
+    const label=marker?.textContent.trim()||'';
+    const note=(row.querySelector('.eg-upload-result-details p')?.textContent||row.textContent||'').trim().slice(0,300);
+    if(marker?.classList.contains('is-success')&&label==='Submitted')return {assetId,status:'submitted',note};
+    if(marker?.classList.contains('is-error')&&label==='Needs attention'&&!/duplicate|already exists|already been submitted/i.test(note))return {assetId,status:'retry',note};
+    return {assetId,status:'uncertain',note:note||'Emoji.gg did not confirm this upload; review before retrying.'};
+  }
   function uniqueRetryTitle(item) {
     if(!/duplicate|already exists|already been submitted/i.test(item.note||''))return item.title;
     const identity=(item.filename.match(/^\d+/)||[])[0]||item.filename.replace(/\.[^.]+$/,'').replace(/[^a-z0-9]+/gi,' ').trim().split(/\s+/).slice(-2).join(' ');
@@ -126,8 +134,13 @@
     for(let i=0;i<batch.items.length;i++) { const item=batch.items[i],blob=suppliedFiles[i]||await request(`file?batch=${encodeURIComponent(batch.id)}&index=${i}` ,undefined,'blob'); const file=blob instanceof File?blob:new File([blob],item.filename,{type:/\.gif$/i.test(item.filename)?'image/gif':'image/png'}); files.push(file);remember(byHash,await digest(file),item);try{remember(byVisualHash,await visualDigest(file),item)}catch(error){console.warn('[Emoji queue] visual fingerprint unavailable',item.filename,error)} }
     setStage('loading upload form');const input=await wait(emojiFileInput);
     const transfer=new DataTransfer(); files.forEach(file=>transfer.items.add(file)); input.files=transfer.files; input.dispatchEvent(new Event('change',{bubbles:true}));
-    setStage('waiting for previews');await wait(()=>document.querySelectorAll('.emojis-form').length===files.length && [...document.querySelectorAll('.emojis-form img[src^="blob:"]')].length===files.length,30000);
-    const forms=[...document.querySelectorAll('.emojis-form')];
+    const formSelector='#form-section .emojis-form[data-index]';
+    const getForms=()=>[...document.querySelectorAll(formSelector)];
+    const visibleError=()=>[...document.querySelectorAll('#submit-page .alert.alert-danger,#submit-page #upload-error')].find(element=>element.getClientRects().length&&getComputedStyle(element).visibility==='visible'&&element.textContent.trim());
+    setStage('waiting for previews');
+    const formState=await wait(()=>{const error=visibleError();return error?{error}:getForms().length===files.length&&document.querySelectorAll(formSelector+' img[src^="blob:"]').length===files.length?{forms:getForms()}:null;},30000);
+    if(formState.error)throw new Error('Emoji.gg could not stage this batch: '+formState.error.textContent.trim().slice(0,240));
+    const forms=formState.forms;
     const ordered=[],used=new Set();
     for(const form of forms){
       const src=form.querySelector('img[src^="blob:"]')?.src;if(!src)throw new Error('Missing preview image');const preview=await fetch(src).then(r=>r.blob());
@@ -142,7 +155,9 @@
       const form=forms[i],item=ordered[i];
       setStage(`filling item ${i+1}/${forms.length}`);
       setValue(form.querySelector('input[name="names[]"]'),uniqueRetryTitle(item));
-      form.querySelector('select[name="categories[]"]').value=item.category_value;form.querySelector('select[name="categories[]"]').dispatchEvent(new Event('change',{bubbles:true}));
+      const category=form.querySelector('select[name="categories[]"]');
+      if(!category||![...category.options].some(option=>option.value===String(item.category_value)&&!option.disabled))throw new Error(`Emoji.gg no longer offers category ${item.category_value}; review this item before resubmitting`);
+      category.value=String(item.category_value);category.dispatchEvent(new Event('change',{bubbles:true}));
       const license=form.querySelector('select[name="licenses[]"]'),normalized=String(item.license||'').toLowerCase().replace(/[^a-z0-9]+/g,' ' ).trim(),option=[...license.options].find(candidate=>candidate.textContent.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()===normalized);if(!option)throw new Error(`Unsupported license: ${item.license}`);license.value=option.value;license.dispatchEvent(new Event('change',{bubbles:true}));
       setValue(form.querySelector('textarea[name="descriptions[]"]'),item.description);
       const accepted=await addTags(form,item.tags||'');
@@ -150,20 +165,21 @@
       if(i<forms.length-1){const next=[...form.querySelectorAll('button')].find(x=>x.textContent.trim()==='Next');if(!next)throw new Error(`Next button missing at item ${i+1}`);next.click();}
     }
     setStage('finishing metadata');const finish=document.querySelector('.finish-forms');if(!finish)throw new Error('Finish button missing');finish.click();
-    await wait(()=>{const x=document.querySelector('#final-submit');return x&&x.offsetParent!==null&&x},15000);
+    await wait(()=>{const x=document.querySelector('#final-submit');return x&&!x.disabled&&x.offsetParent!==null&&x},15000);
     setStage('submitting batch');
     writeJournal({batchId:batch.id,itemCount:batch.items.length,phase:'submitting'});
-    document.querySelector('#final-submit').click();
     batch.submittedToSite = true;
+    document.querySelector('#final-submit').click();
     setStage('waiting for submission results');
-    const submissionError=()=>[...document.querySelectorAll('#submit-page .alert.alert-danger,#submit-page #upload-error')].find(element=>element.getClientRects().length&&getComputedStyle(element).visibility==='visible'&&element.textContent.trim());
-    await wait(()=>document.querySelectorAll('#submission-results .list-group-item strong').length===files.length || submissionError(),120000);
-    const results=[...document.querySelectorAll('#submission-results .list-group-item')].filter(e=>e.querySelector('strong'));
-    const explicitError=submissionError();
-    if(explicitError&&results.length===0){const failure=new Error(`Emoji.gg rejected the batch: ${(explicitError.textContent||'Something went wrong').trim().slice(0,240)}`);failure.confirmedRetryable=true;throw failure;}
-    if(results.length!==files.length)throw new Error(`Submission outcome uncertain: ${results.length}/${files.length} rows`);
-    // Result order follows the site's displayed form order, which was mapped by preview hash.
-    const resultByItem=new Map(results.map((el,i)=>{const note=el.innerText.slice(-300),duplicate=/duplicate|already exists|already been submitted/i.test(note),item=ordered[i];return [item.id,{assetId:item.id,status:el.querySelector('.badge.bg-success')?'submitted':duplicate?'uncertain':'retry',note:duplicate?`Emoji.gg reported a possible duplicate. Review before retrying. ${note}`:note}]}));
+    const resultSelector='#submission-results #submission-list .eg-upload-result';
+    const resultState=await wait(()=>{
+      const rows=[...document.querySelectorAll(resultSelector)].filter(row=>row.querySelector('.eg-upload-result-status'));
+      return rows.length===files.length?{rows}:visibleError()?{rows:[]}:null;
+    },120000);
+    const results=resultState.rows;
+    if(results.length!==files.length)throw new Error('Emoji.gg did not return a status for every item; review before retrying.');
+    // Emoji.gg renders its per-file results in the same indexed order as the metadata forms.
+    const resultByItem=new Map(results.map((row,i)=>[ordered[i].id,readSubmissionOutcome(row,ordered[i].id)]));
     const outcomes=batch.items.map(item=>resultByItem.get(item.id)||{assetId:item.id,status:'uncertain',note:'No result returned for this asset'});
     writeJournal({batchId:batch.id,itemCount:batch.items.length,phase:'outcomes',outcomes});
     return outcomes;
@@ -185,7 +201,7 @@
       if(!validId(batch?.id)||!Array.isArray(items)||items.length<1||items.length>10||files.length!==items.length||new Set(items.map(item=>item?.id)).size!==items.length||items.some(item=>!item||typeof item.id!=='string'||typeof item.filename!=='string'||typeof item.title!=='string')){setStage('rejected malformed batch');return;}
       active=true;
       try{setStage(`uploading ${batch.items.length} items`);const outcomes=await upload(batch,files);send('EMOTE_FORGE_RESULT',{batchId:batch.id,outcomes});setStage(`${outcomes.filter(item=>item.status==='submitted').length}/${outcomes.length} submitted`);setTimeout(()=>location.reload(),500);}
-      catch(error){const status=error.confirmedRetryable||!batch?.submittedToSite?'retry':'uncertain',outcomes=(batch?.items||[]).map(item=>({assetId:item.id,status,note:String(error.message||error).slice(0,300)}));send('EMOTE_FORGE_RESULT',{batchId:batch?.id||'',outcomes,error:String(error.message||error)});setStage(`batch ${status}: ${error.message}`);setTimeout(()=>location.reload(),500);}
+      catch(error){const status=!batch?.submittedToSite?'retry':'uncertain',outcomes=(batch?.items||[]).map(item=>({assetId:item.id,status,note:String(error.message||error).slice(0,300)}));send('EMOTE_FORGE_RESULT',{batchId:batch?.id||'',outcomes,error:String(error.message||error)});setStage(`batch ${status}: ${error.message}`);setTimeout(()=>location.reload(),500);}
     });
     send('EMOTE_FORGE_READY');setInterval(()=>send('EMOTE_FORGE_HEARTBEAT',{stage:workerStage,active}),5000);
   }
