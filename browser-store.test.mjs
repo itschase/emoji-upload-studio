@@ -21,7 +21,12 @@ test('file and metadata validation reject unsafe upload inputs',async()=>{
   assert.throws(()=>store.validateAssetMetadata({filename:'x.png',title:'X',tags:'emoji',description:'x',category_value:'1',license:'Unknown'}),/unsupported license/i)
 })
 
-test('recoverable failures reduce batches from ten to five to one',()=>{
+test('new and older queue entries respect the five-item cap; retries can drop to one',()=>{
+  const file=new File(['fixture'],'sample.png');
+  assert.equal(store.makeAsset('test',file).batchSize,5)
+  assert.equal(store.effectiveBatchSize(),5)
+  assert.equal(store.effectiveBatchSize(10),5)
+  assert.equal(store.effectiveBatchSize(1),1)
   assert.equal(store.reducedBatchSize(10,10),5)
   assert.equal(store.reducedBatchSize(8,10),5)
   assert.equal(store.reducedBatchSize(5,5),1)
