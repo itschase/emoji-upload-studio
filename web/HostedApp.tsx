@@ -39,6 +39,7 @@ import {
   makeAsset,
   parseCsv,
   recoverInflight,
+  effectiveBatchSize,
   reducedBatchSize,
   removeAsset,
   sanitizeEmojiName,
@@ -595,13 +596,13 @@ function Uploads({
       const firstQueued = assetsRef.current.find(
           (asset) => asset.id === queueRef.current[0],
         ),
-        requestedSize = firstQueued?.batchSize || 10,
+        requestedSize = effectiveBatchSize(firstQueued?.batchSize),
         ids: string[] = [];
       for (let index = 0; index < queueRef.current.length && ids.length < requestedSize; ) {
         const candidate = assetsRef.current.find(
           (asset) => asset.id === queueRef.current[index],
         );
-        if ((candidate?.batchSize || 10) === requestedSize) {
+        if (candidate && effectiveBatchSize(candidate.batchSize) === requestedSize) {
           ids.push(queueRef.current.splice(index, 1)[0]);
         } else index++;
       }
@@ -721,7 +722,7 @@ function Uploads({
                     ? "retry"
                     : "uncertain";
             const batchSize = status === "retry"
-              ? reducedBatchSize(batchAssets.length, asset.batchSize || 10)
+              ? reducedBatchSize(batchAssets.length, asset.batchSize)
               : asset.batchSize;
             if (status === "retry") queueRef.current.push(asset.id);
             return {
@@ -833,7 +834,7 @@ function Uploads({
               {queueRef.current.length} waiting
             </Badge>
           </div>
-          <p>Each worker handles batches of up to ten.</p>
+          <p>Each worker handles batches of up to five.</p>
         </div>
         <div className="run-actions">
           {running ? (

@@ -27,7 +27,7 @@ Until verification succeeds, the application exposes only the access screen. Imp
 3. Import image files and, optionally, an `upload_manifest.csv`.
 4. Review names, tags, categories, licenses, descriptions, and previews.
 5. Allow popups for the Studio, choose 1–10 upload tabs, and start the queue.
-6. Keep the Studio open while upload tabs process independent batches of up to ten.
+6. Keep the Studio open while upload tabs process independent batches of up to five.
 
 No Node installation, terminal, local server, or desktop companion is required for normal users.
 

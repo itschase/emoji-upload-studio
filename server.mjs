@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {checkUpdate,applyUpdate} from './update.mjs';
 
 const STUDIO_VERSION='0.9.63';
+const MAX_UPLOAD_BATCH_SIZE=5;
 const MAX_AUTOMATIC_RETRIES=3;
 const MAX_UNCERTAIN_BEFORE_PAUSE=10;
 
@@ -306,7 +307,7 @@ const server=http.createServer(async(req,res)=>{
       const existing=state.leases.find(x=>x.owner===owner);if(existing)return json(res,200,{batch:null,blocked:{id:existing.id,itemCount:existing.items.length,issuedAt:existing.issuedAt}});
       if(!state.running||state.paused)return json(res,200,{batch:null});
       if(state.leases.length>=state.workers||state.cursor>=state.queued.length)return json(res,200,{batch:null});
-      const lease={id:crypto.randomUUID(),owner,issuedAt:Date.now(),items:state.queued.slice(state.cursor,state.cursor+10)};state.cursor+=lease.items.length;state.leases.push(lease);await save();return json(res,200,{batch:lease});
+      const lease={id:crypto.randomUUID(),owner,issuedAt:Date.now(),items:state.queued.slice(state.cursor,state.cursor+MAX_UPLOAD_BATCH_SIZE)};state.cursor+=lease.items.length;state.leases.push(lease);await save();return json(res,200,{batch:lease});
     });
     if(u.pathname==='/api/file'){
       const owner=workerOwner(req);if(!owner)return json(res,403,{error:'Updated userscript required'});
