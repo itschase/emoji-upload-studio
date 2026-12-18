@@ -6,6 +6,7 @@ const hashParameters=new URLSearchParams(location.hash.replace(/^#/,''))
 export const pendingDiscordReceipt=hashParameters.get('discord_entitlement')||''
 if(pendingDiscordReceipt)history.replaceState(null,'',location.pathname+location.search)
 export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs))
+export const emojiSubmitUrl='https://emoji.gg/submit/emoji'
 export const categories=['Original Style','TV / Movie','Meme','Anime','Celebrity','Blobs','Thinking','Animated','NSFW','Gaming','Letters','Other','Pepe','Logos','Cute','Utility','Animals','Recolors','Flags','Hearts','Pixel Art','Reactions','Aesthetic']
 export const licenses=['CC BY 4.0','Basic','WTFPL','Streamer']
 export const sanitizeEmojiName=(value:string)=>value.replace(/[^A-Za-z0-9 ]+/g,' ').replace(/\s+/g,' ').trimStart().slice(0,100)

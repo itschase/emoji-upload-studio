@@ -48,7 +48,7 @@ import {
   validateAssetMetadata,
   validateImportFile,
 } from "./browser-store";
-import { categories, fmt, licenses } from "./lib";
+import { categories, emojiSubmitUrl, fmt, licenses } from "./lib";
 import { Badge, Button, Card, Dialog, Empty } from "./ui";
 
 type Nav = "overview" | "library" | "uploads" | "stats" | "access" | "settings";
@@ -84,7 +84,7 @@ const authBase = (import.meta.env.VITE_AUTH_URL || location.origin).replace(
   /\/$/,
   "",
 );
-const studioVersion = "0.9.62";
+const studioVersion = "0.9.63";
 const userscriptInstallUrl =
   "https://update.greasyfork.org/scripts/605370/Emojigg%20Upload%20Studio%20Worker.user.js";
 const compareVersions = (left: string, right: string) => {
@@ -228,7 +228,7 @@ export function HostedApp() {
           </button>
           <a
             className="sidebar-action"
-            href="https://emoji.gg/submit"
+            href={emojiSubmitUrl}
             target="_blank"
             rel="noreferrer"
           >
@@ -800,7 +800,7 @@ function Uploads({
           browser_studio_worker: id,
           browser_studio_origin: location.origin,
         }),
-        win = window.open(`https://emoji.gg/submit?${params}`, "_blank");
+        win = window.open(`${emojiSubmitUrl}?${params}`, "_blank");
       opened.push({
         id,
         win,
@@ -1294,7 +1294,7 @@ function SettingsView({ access }: { access: Access }) {
       removeEventListener("message", directReceive);
       if (answered) return;
       const popup = window.open(
-        `https://emoji.gg/submit?${new URLSearchParams({ browser_studio_probe: session, browser_studio_origin: origin })}`,
+        `${emojiSubmitUrl}?${new URLSearchParams({ browser_studio_probe: session, browser_studio_origin: origin })}`,
         "_blank",
       );
       if (!popup) {
