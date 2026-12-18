@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Emoji.gg Upload Studio Worker
 // @namespace    local.emoji.upload.queue
-// @version      0.9.62
+// @version      0.9.63
 // @description  Connects Emoji.gg upload tabs to Emote Forge Upload Studio and submits prepared batches of ten.
 // @license      MIT
 // @homepageURL  https://emote-forge.itschase.workers.dev/
@@ -22,18 +22,21 @@
 (() => {
   'use strict';
   const base = 'http://127.0.0.1:43861';
+  const emojiSubmitPath='/submit/emoji';
+  const onEmojiForm=()=>location.pathname.replace(/\/$/,'')===emojiSubmitPath;
+  const emojiFileInput=()=>document.querySelector('#submit-page input#media-upload[type="file"][multiple]');
   const productionStudioOrigin='https://emote-forge.itschase.workers.dev';
   function authorizedStudioOrigin(value){try{const url=new URL(value),origin=url.origin;return origin===productionStudioOrigin||(/^http:$/.test(url.protocol)&&['127.0.0.1','localhost'].includes(url.hostname))?origin:''}catch{return ''}}
   const validId=value=>/^[0-9a-f-]{36}$/i.test(String(value||''));
   if(location.hostname==='emote-forge.itschase.workers.dev'){
-    document.documentElement.dataset.emoteForgeUserscriptVersion='0.9.62';
-    const announce=()=>window.postMessage({type:'EMOTE_FORGE_BRIDGE_STATUS',source:'userscript',version:'0.9.62',active:true},location.origin);
+    document.documentElement.dataset.emoteForgeUserscriptVersion='0.9.63';
+    const announce=()=>window.postMessage({type:'EMOTE_FORGE_BRIDGE_STATUS',source:'userscript',version:'0.9.63',active:true},location.origin);
     addEventListener('message',event=>{if(event.origin===location.origin&&event.data?.type==='EMOTE_FORGE_BRIDGE_PROBE')announce()});
     announce();return;
   }
   let token = GM_getValue('queueToken','');
   const initialParams=new URLSearchParams(location.search),probeSession=initialParams.get('browser_studio_probe')||'',probeOrigin=initialParams.get('browser_studio_origin')||'';
-  if(probeSession&&probeOrigin){const trusted=authorizedStudioOrigin(probeOrigin);if(trusted&&validId(probeSession))window.opener?.postMessage({type:'EMOTE_FORGE_BRIDGE_STATUS',session:probeSession,version:'0.9.62',active:true},trusted);return;}
+  if(probeSession&&probeOrigin){const trusted=authorizedStudioOrigin(probeOrigin);if(trusted&&validId(probeSession)&&onEmojiForm()&&emojiFileInput())window.opener?.postMessage({type:'EMOTE_FORGE_BRIDGE_STATUS',session:probeSession,version:'0.9.63',active:true},trusted);return;}
   if(location.pathname.startsWith('/user/')){
     const profileParams=new URLSearchParams(location.search),profileSession=profileParams.get('browser_studio_profile_session')||'',profileOrigin=profileParams.get('browser_studio_origin')||'';
     const trustedProfileOrigin=validId(profileSession)?authorizedStudioOrigin(profileOrigin):'';
@@ -43,15 +46,21 @@
     const report=()=>{clearTimeout(timer);timer=setTimeout(()=>{const username=decodeURIComponent(location.pathname.split('/').filter(Boolean).pop()||''),links=[...document.querySelectorAll('.nav-link')],counts={emojis:0,stickers:0,packs:0};for(const link of links){const text=link.textContent.toLowerCase(),count=number(link.querySelector('.badge')?.textContent);if(text.includes('emoji'))counts.emojis=count;if(text.includes('sticker'))counts.stickers=count;if(text.includes('pack'))counts.packs=count;}const stats=document.querySelector('.stats-rank')?.textContent||'',downloads=number(stats.match(/[\d,]+\s+Downloads/i)?.[0]),rank=(stats.match(/Ranked\s+#[\d,]+/i)||[])[0]||'',active=(links.find(link=>link.classList.contains('active'))?.textContent||'emojis').toLowerCase().replace(/[\d,]/g,'').trim(),payload={username,profileUrl:`${location.origin}${location.pathname}`,avatarUrl:document.querySelector('.profile-header img')?.src||'',rank,downloads,counts,observedAt:Date.now(),loaded:{kind:active,count:document.querySelectorAll('.asset-card').length,complete:!document.querySelector('a.btn-primary.btn-sm.w-50')&&!document.querySelector('[data-loading="true"]')}};const serialized=JSON.stringify(payload);if(serialized===lastPayload)return;lastPayload=serialized;if(trustedProfileOrigin)window.opener?.postMessage({type:'EMOTE_FORGE_PROFILE',session:profileSession,payload},trustedProfileOrigin);if(token)GM_xmlhttpRequest({method:'POST',url:`${base}/api/account-snapshot`,headers:{'X-Queue-Token':token,'Content-Type':'application/json'},data:serialized,timeout:10000});},700)};
     new MutationObserver(report).observe(document.body,{childList:true,subtree:true,characterData:true});report();return;
   }
-  if(!['/submit','/submit/sticker'].includes(location.pathname))return;
+  if(!onEmojiForm()){
+    if(location.pathname.replace(//$/,'')==='/submit'){
+      const session=initialParams.get('browser_studio_session'),worker=initialParams.get('browser_studio_worker'),origin=authorizedStudioOrigin(probeOrigin);
+      const local=initialParams.get('upload_studio_worker');
+      if((validId(session)&&validId(worker)&&origin)||validId(local))location.replace(emojiSubmitPath+location.search);
+    }
+    return;
+  }
   if(document.documentElement.dataset.emojiUploadStudioWorker)return;
-  document.documentElement.dataset.emojiUploadStudioWorker='0.9.62';
+  document.documentElement.dataset.emojiUploadStudioWorker='0.9.63';
   let installationId=GM_getValue('installationId','');if(!/^[0-9a-f-]{36}$/i.test(installationId)){installationId=crypto.randomUUID();GM_setValue('installationId',installationId);}
   const workerParams=new URLSearchParams(location.search);if(workerParams.has('upload_studio_worker')){sessionStorage.setItem('uploadStudioManaged','1');sessionStorage.setItem('uploadStudioClientId',workerParams.get('upload_studio_worker'));}const openedByStudio=sessionStorage.getItem('uploadStudioManaged')==='1';
   let clientId=workerParams.get('upload_studio_worker')||sessionStorage.getItem('uploadStudioClientId')||crypto.randomUUID();if(!/^[0-9a-f-]{36}$/i.test(clientId))clientId=crypto.randomUUID();if(openedByStudio)sessionStorage.setItem('uploadStudioClientId',clientId);
   const pageInstanceId=crypto.randomUUID();
   const journalKey=`workerJournal:${clientId}`;
-  const workerUrl=pathname=>`${pathname}?upload_studio_worker=${encodeURIComponent(clientId)}`;
   let workerSession='';
   let workerStage='idle',progressAt=Date.now();
   function setStage(value){workerStage=value;progressAt=Date.now();say(value);}
@@ -115,7 +124,7 @@
     const files=[];const byHash=new Map(),byVisualHash=new Map();
     const remember=(map,key,item)=>map.set(key,[...(map.get(key)||[]),item]);
     for(let i=0;i<batch.items.length;i++) { const item=batch.items[i],blob=suppliedFiles[i]||await request(`file?batch=${encodeURIComponent(batch.id)}&index=${i}` ,undefined,'blob'); const file=blob instanceof File?blob:new File([blob],item.filename,{type:/\.gif$/i.test(item.filename)?'image/gif':'image/png'}); files.push(file);remember(byHash,await digest(file),item);try{remember(byVisualHash,await visualDigest(file),item)}catch(error){console.warn('[Emoji queue] visual fingerprint unavailable',item.filename,error)} }
-    setStage('loading upload form');const input=await wait(()=>document.querySelector('#media-upload'));
+    setStage('loading upload form');const input=await wait(emojiFileInput);
     const transfer=new DataTransfer(); files.forEach(file=>transfer.items.add(file)); input.files=transfer.files; input.dispatchEvent(new Event('change',{bubbles:true}));
     setStage('waiting for previews');await wait(()=>document.querySelectorAll('.emojis-form').length===files.length && [...document.querySelectorAll('.emojis-form img[src^="blob:"]')].length===files.length,30000);
     const forms=[...document.querySelectorAll('.emojis-form')];
@@ -147,9 +156,9 @@
     document.querySelector('#final-submit').click();
     batch.submittedToSite = true;
     setStage('waiting for submission results');
-    const submissionError=()=>document.querySelector('.alert.alert-danger,.upload-error:not([style*="display: none"])');
-    await wait(()=>document.querySelectorAll('.list-group-item strong').length===files.length || submissionError(),120000);
-    const results=[...document.querySelectorAll('.list-group-item')].filter(e=>e.querySelector('strong'));
+    const submissionError=()=>[...document.querySelectorAll('#submit-page .alert.alert-danger,#submit-page #upload-error')].find(element=>element.getClientRects().length&&getComputedStyle(element).visibility==='visible'&&element.textContent.trim());
+    await wait(()=>document.querySelectorAll('#submission-results .list-group-item strong').length===files.length || submissionError(),120000);
+    const results=[...document.querySelectorAll('#submission-results .list-group-item')].filter(e=>e.querySelector('strong'));
     const explicitError=submissionError();
     if(explicitError&&results.length===0){const failure=new Error(`Emoji.gg rejected the batch: ${(explicitError.textContent||'Something went wrong').trim().slice(0,240)}`);failure.confirmedRetryable=true;throw failure;}
     if(results.length!==files.length)throw new Error(`Submission outcome uncertain: ${results.length}/${files.length} rows`);
@@ -166,9 +175,7 @@
     const origin=authorizedStudioOrigin(browserOrigin);
     if(!origin)throw new Error('Untrusted Studio origin');
     if(!validId(browserSession)||!validId(browserWorker))throw new Error('Invalid Studio worker session');
-    const params=new URLSearchParams({browser_studio_session:browserSession,browser_studio_worker:browserWorker,browser_studio_origin:origin}),url=path=>`${path}?${params}`;
-    if(location.pathname==='/submit/sticker'){setStage('refreshing Emoji.gg upload form');setTimeout(()=>location.replace(url('/submit')),350);return;}
-    if(location.pathname!=='/submit')throw new Error('Open the Emoji.gg emoji submit page');
+    if(!emojiFileInput())throw new Error('Emoji.gg emoji form not available. Check that you are signed in and reopen the worker from Studio.');
     studioLink.href=origin;studioLink.textContent='Open Upload Studio ↗';statusText.textContent='Emoji.gg bridge: ready';queueText.textContent=`Upload tab ${browserWorker.slice(0,8)} · waiting for a batch`;
     let active=false;
     const send=(type,data={})=>window.opener?.postMessage({type,session:browserSession,workerId:browserWorker,...data},origin);
@@ -177,8 +184,8 @@
       const batch=event.data.batch,files=event.data.files||[],items=batch?.items;
       if(!validId(batch?.id)||!Array.isArray(items)||items.length<1||items.length>10||files.length!==items.length||new Set(items.map(item=>item?.id)).size!==items.length||items.some(item=>!item||typeof item.id!=='string'||typeof item.filename!=='string'||typeof item.title!=='string')){setStage('rejected malformed batch');return;}
       active=true;
-      try{setStage(`uploading ${batch.items.length} items`);const outcomes=await upload(batch,files);send('EMOTE_FORGE_RESULT',{batchId:batch.id,outcomes});setStage(`${outcomes.filter(item=>item.status==='submitted').length}/${outcomes.length} submitted`);setTimeout(()=>location.replace(url('/submit/sticker')),500);}
-      catch(error){const status=error.confirmedRetryable||!batch?.submittedToSite?'retry':'uncertain',outcomes=(batch?.items||[]).map(item=>({assetId:item.id,status,note:String(error.message||error).slice(0,300)}));send('EMOTE_FORGE_RESULT',{batchId:batch?.id||'',outcomes,error:String(error.message||error)});setStage(`batch ${status}: ${error.message}`);active=false;setTimeout(()=>location.replace(url('/submit/sticker')),500);}
+      try{setStage(`uploading ${batch.items.length} items`);const outcomes=await upload(batch,files);send('EMOTE_FORGE_RESULT',{batchId:batch.id,outcomes});setStage(`${outcomes.filter(item=>item.status==='submitted').length}/${outcomes.length} submitted`);setTimeout(()=>location.reload(),500);}
+      catch(error){const status=error.confirmedRetryable||!batch?.submittedToSite?'retry':'uncertain',outcomes=(batch?.items||[]).map(item=>({assetId:item.id,status,note:String(error.message||error).slice(0,300)}));send('EMOTE_FORGE_RESULT',{batchId:batch?.id||'',outcomes,error:String(error.message||error)});setStage(`batch ${status}: ${error.message}`);setTimeout(()=>location.reload(),500);}
     });
     send('EMOTE_FORGE_READY');setInterval(()=>send('EMOTE_FORGE_HEARTBEAT',{stage:workerStage,active}),5000);
   }
@@ -186,12 +193,12 @@
   async function announce(){
     if(helloPromise)return helloPromise;
     helloPromise=(async()=>{
-      const hello=await request('hello',{version:'0.4.0',scriptVersion:'0.9.62',heartbeat:true,clientId,installationId,pageInstanceId,pageStartedAt:performance.timeOrigin,stage:workerStage,progressAt,account:observedAccount()});
+      const hello=await request('hello',{version:'0.4.0',scriptVersion:'0.9.63',heartbeat:true,clientId,installationId,pageInstanceId,pageStartedAt:performance.timeOrigin,stage:workerStage,progressAt,account:observedAccount()});
       if(hello.reloadRequired){const key=`uploadStudioReloaded:${hello.minimumVersion}`;if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,'1');setStage(`updating userscript to ${hello.minimumVersion}`);location.reload();await new Promise(()=>{});}throw new Error(`Userscript ${hello.minimumVersion} must match Upload Studio; update it in Tampermonkey and reload`);}
       if(hello.retire||hello.duplicate){duplicateMode=true;workerSession='';setStage(hello.retire?'surplus worker closing':hello.activeLease?'waiting for active page instance':'duplicate worker closing');if(hello.closeAllowed&&openedByStudio)setTimeout(closeWorkerTab,300);return hello;}
       duplicateMode=false;
       workerSession=hello.session;
-      for(const id of hello.spawnIds||[])GM_openInTab(`https://emoji.gg/submit?upload_studio_worker=${encodeURIComponent(id)}`,{active:false,insert:true});
+      for(const id of hello.spawnIds||[])GM_openInTab(`https://emoji.gg${emojiSubmitPath}?upload_studio_worker=${encodeURIComponent(id)}`,{active:false,insert:true});
       return hello;
     })();
     try{return await helloPromise}finally{helloPromise=null}
@@ -203,19 +210,18 @@
       await announce();
       if(duplicateMode)return;
       const status=await request('status');showQueue(status);if(!status.running||status.paused&&!status.leased){say(status.paused?'paused':'idle');if(openedByStudio&&!status.running&&!status.queued&&!status.leased)setTimeout(closeWorkerTab,500);return;}
-      if(location.pathname==='/submit/sticker'){location.href=workerUrl('/submit');return;}
-      if(location.pathname!=='/submit')return;
-      const next=await request('next');if(next.blocked){const journal=readJournal();if(journal?.batchId===next.blocked.id&&journal.phase==='outcomes'&&Array.isArray(journal.outcomes)){setStage('restoring saved submission results');await reportResult(journal.batchId,journal.outcomes);clearJournal();location.href=workerUrl('/submit/sticker');return;}if(journal?.batchId===next.blocked.id&&journal.phase==='leased'){setStage('returning interrupted pre-submit batch');await reportResult(journal.batchId,Array.from({length:next.blocked.itemCount},()=>({status:'retry',note:'Worker reloaded before site submission'})));clearJournal();location.href=workerUrl('/submit/sticker');return;}setStage('holding unowned batch for review');await reportResult(next.blocked.id,Array.from({length:next.blocked.itemCount},()=>({status:'uncertain',note:'Replacement page had no matching durable submission journal; manual reconciliation required'})));clearJournal();return;}const {batch}=next;if(!batch){setStage('ready for next batch');return;}
+      if(!emojiFileInput()){setStage('Emoji.gg emoji form not available; no batch claimed');return;}
+      const next=await request('next');if(next.blocked){const journal=readJournal();if(journal?.batchId===next.blocked.id&&journal.phase==='outcomes'&&Array.isArray(journal.outcomes)){setStage('restoring saved submission results');await reportResult(journal.batchId,journal.outcomes);clearJournal();location.reload();return;}if(journal?.batchId===next.blocked.id&&journal.phase==='leased'){setStage('returning interrupted pre-submit batch');await reportResult(journal.batchId,Array.from({length:next.blocked.itemCount},()=>({status:'retry',note:'Worker reloaded before site submission'})));clearJournal();location.reload();return;}setStage('holding unowned batch for review');await reportResult(next.blocked.id,Array.from({length:next.blocked.itemCount},()=>({status:'uncertain',note:'Replacement page had no matching durable submission journal; manual reconciliation required'})));clearJournal();return;}const {batch}=next;if(!batch){setStage('ready for next batch');return;}
       writeJournal({batchId:batch.id,itemCount:batch.items.length,phase:'leased'});
       setStage(`uploading ${batch.items.length}; ${status.queued} queued`);
-      try{const outcomes=await upload(batch);await reportResult(batch.id,outcomes);clearJournal();setStage(`${outcomes.filter(x=>x.status==='submitted').length}/${outcomes.length} submitted`);location.href=workerUrl('/submit/sticker');}
+      try{const outcomes=await upload(batch);await reportResult(batch.id,outcomes);clearJournal();setStage(`${outcomes.filter(x=>x.status==='submitted').length}/${outcomes.length} submitted`);location.reload();}
       catch(error){
         const saved=readJournal();if(saved?.batchId===batch.id&&saved.phase==='outcomes'&&Array.isArray(saved.outcomes)){setStage(`result acknowledgement pending: ${error.message}`);console.error('[Emoji queue]',error);return;}
         const status=batch.submittedToSite?'uncertain':'retry';
         setStage(`batch ${status}: ${error.message}`);
         const outcomes=batch.items.map(()=>({status,note:error.message}));writeJournal({batchId:batch.id,itemCount:batch.items.length,phase:'outcomes',outcomes});await reportResult(batch.id,outcomes);clearJournal();
         console.error('[Emoji queue]',error);
-        location.href=workerUrl('/submit/sticker');
+        location.reload();
       }
     }catch(error){const old=legacyWorker();if(old){old.append(studioLink);legacyMode=true;badge.remove();setInterval(()=>{const current=legacyWorker();if(current)current.append(studioLink);},1000);return;}if(/Invalid queue token/.test(error.message)){token='';GM_setValue('queueToken','');workerSession='';}queueText.textContent='';queueButton.style.display='none';say(error.message);}finally{busy=false;}
   }
